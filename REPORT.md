@@ -239,8 +239,9 @@ table, best validation AUC first, is exported to `mlflow_runs.csv`. There are 38
 
 > **How the final model was chosen (2026-11-24).** After reviewer feedback, the choice was
 > made last, on validation, after four checks. The outcome is the **logistic regression
-> trained on April–August** (`configs/final.yaml`; architecture below). v1 (`logreg_history_rates`,
-> July–August) stays in Production until the final model's test run. The four checks:
+> trained on April–August** (`configs/final.yaml`; architecture below). Its single test run
+> (2026-12-01, §4) gave AUC 0.752 and accuracy 68.5% at 0.5, and it replaced v1 in Production
+> as `pulse-latenet` v2. The four checks:
 > 1. **Serving:** the daily API pull has no actual times, so yesterday's outcomes aren't known
 >    from it. Are the history features and recalibration available at serving time, and at
 >    what lag? *Answered (§1, third source):* MBTA's LAMP publishes yesterday's actual times
@@ -507,8 +508,9 @@ each weight can be read directly. Over trees it was already chosen on calibratio
 simplicity, at the same AUC. The network is the next step once training spans more than one
 season.
 
-**v1** (`logreg_history_rates`, July–August, validation AUC 0.7255) is in Production until the
-final model passes its test run and is registered as v2 (§4, §6).
+**v1** (`logreg_history_rates`, July–August, validation AUC 0.7255) was in Production until the
+final model passed its test run on 2026-12-01 and was registered as v2 (§4, §6). v1 is now
+archived.
 
 ### High-cardinality features (route, stop)
 
@@ -526,12 +528,76 @@ There are 155 routes and 1,163 stop ids (2,483 route/direction/stop combinations
 
 ## 4. Final Evaluation (held-out test weeks)
 
-> **The final model (April–August logistic regression) has not been scored on test yet.** Its
-> threshold (0.40) and recalibration were fixed on validation first (§5), and its single test
-> run waits on the reviewer's OK, because test has already been seen twice (below). The
-> command is `python -m src.evaluate final --threshold 0.40 --register`. Its results will
-> replace this note. The numbers below are for **v1** (July–August) and the July–August
-> network.
+### Final model (April–August logistic regression), scored once on 2026-12-01
+
+Run once by `python -m src.evaluate final --threshold 0.40 --register` (MLflow run `final`,
+`4235459a…`, code at commit `4a555b4`; output in `logs/final_test.log`) on the test split
+(16–30 September, 1,185,790 rows, 48.30% late, md5 `b58c1d86…`). Everything was fixed on
+validation first: the model (selection rule, §3), the 0.40 threshold and the rolling 7-day
+recalibration (§5). Nothing was changed after the run. Features and recalibration for test
+rows use only earlier service days, as described for v1 below.
+
+**This was the third look at the test split** (table under v1 below) and the first for this
+model. It was run after the reviewer asked for the network to be re-tuned on validation first
+(§3), and the choice of model was made before it. The earlier looks may still have shaped
+the project indirectly, so the numbers below are a good but not perfectly clean estimate.
+
+| Model | Threshold | Accuracy | AUC-ROC | PR-AUC | Precision | Recall | Warned | Brier | Calib. error |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`pulse-latenet` v2 (final, recalibrated)** | 0.40 | 66.94% | **0.752** | **0.730** | 62.19% | **80.52%** | 62.5% | **0.202** | **0.008** |
+| same, at 0.5 | 0.5 | **68.48%** | 0.752 | 0.730 | 67.32% | 67.53% | 48.5% | 0.202 | 0.008 |
+| same, no recalibration | 0.40 | 67.03% | 0.753 | 0.731 | 62.29% | 80.43% | 62.4% | 0.202 | 0.006 |
+| v1 (July–August, 2026-11-18) | 0.40 | 66.17% | 0.738 | 0.715 | 61.84% | 78.23% | 61.1% | 0.208 | 0.023 |
+| `history_slot_8wk` | 0.5 | 66.55% | 0.732 | 0.707 | 68.03% | 58.02% | 41.2% | 0.210 | 0.031 |
+| `baseline_logreg` | 0.5 | 61.77% | 0.668 | 0.631 | 64.29% | 46.91% | 35.2% | 0.233 | 0.060 |
+| `baseline_majority` | 0.5 | 51.70% | 0.500 | 0.483 | — | 0% | 0% | — | — |
+
+**AUC margin, 95% interval from resampling whole test days (200 draws):**
+
+- over `baseline_logreg`: **+0.083** (0.076 to 0.092)
+- over `history_slot_8wk`: **+0.020** (0.014 to 0.025)
+
+It beats every baseline, so `--register` promoted it: **`pulse-latenet` v2** went through
+Staging to Production, v1 was archived, and the `production` alias points at v2. Compared with
+v1 on the same weeks, it ranks better (AUC 0.752 against 0.738), catches more late buses at the
+same threshold (80.5% against 78.2%), and its margin over the slot's 8-week rate is three times
+larger (+0.020 against +0.006), with the whole interval above v1's. Test AUC is again higher
+than validation's (0.752 against 0.731 after recalibration).
+
+**Calibration.** Mean prediction 0.486 against 0.483 actual, and the calibration error fell
+from v1's 0.023 to 0.008. Without recalibration it is already 0.006: trained on spring term
+weeks, the model's level no longer drifts in September, so the daily shift has little left
+to correct. It is kept for serving, since it protects against the next season change.
+
+**Confusion matrix (threshold 0.40):**
+
+| | Predicted on time | Predicted late (warned) |
+|---|---:|---:|
+| **Actually on time** | 332,608 (28.0%) | 280,413 (23.6%) |
+| **Actually late** | 111,584 (9.4%) | 461,185 (38.9%) |
+
+**Threshold trade-offs on test** (information only; 0.40 was fixed on validation and not moved):
+
+| Threshold | Late buses caught | On-time buses flagged | All buses flagged | "Usually on time" but late | Accuracy |
+|---:|---:|---:|---:|---:|---:|
+| 0.35 | 85.8% | 54.1% | 69.4% | 22.4% | 65.2% |
+| **0.40** | **80.5%** | **45.7%** | **62.5%** | **25.1%** | **66.9%** |
+| 0.45 | 74.5% | 38.0% | 55.6% | 27.8% | 68.0% |
+| 0.50 | 67.5% | 30.6% | 48.5% | 30.4% | 68.5% |
+
+At 0.40, validation predicted 78.0% caught, 46.2% flagged, 61.7% warned and 28.0% "on time"
+but late (§5). Test came in within 2.5 points on each, slightly better for riders.
+
+**Where it errs on test** (from `data/preds/final_test_by_hour.csv` and `_daily.csv`), the same
+patterns as on validation and as v1, a little smaller:
+- **School morning peak under-predicted:** 7am 51.2% actual against 42.3% predicted, 8am
+  55.1% against 46.6% (v1: 11–12 points under). Midday (11–13) is over-predicted by 5–6 points.
+- **Weekends over-predicted:** 39.0% actual against 48.0% predicted over the four weekend
+  days; worst on Saturday 26 September, 31.1% against 49.6%. Weekdays: 50.7% actual, 48.8%
+  predicted.
+- **Routes rank well:** across the 122 routes with at least 2,000 test rows, predicted and
+  actual route late rates correlate at **0.965** (v1: 0.916). The top 5 predicted routes
+  (29, 37, 31, 44, 47) run 61–75% late; three of them are in the actual top 5.
 
 ### v1 (`logreg_history_rates`, July–August)
 
@@ -541,12 +607,13 @@ on validation beforehand. Features for test rows use only earlier service days. 
 recalibration for a test day uses the previous 7 days' outcomes, which from 23 September on
 are earlier test days. That's what production would see, and a row's own label is never used.
 
-**When test was used, and what that means.** Test has been scored twice, once per model:
+**When test was used, and what that means.** Test has been scored three times, once per model:
 
 | Date | Model | Why |
 |---|---|---|
 | 2026-11-18 | `logreg_history_rates` (logistic regression) | the single final evaluation of the Task 3 choice |
 | 2026-11-23 | `latenet_final` (neural network) | the latenet brief's final evaluation, run **after** the first test result was known |
+| 2026-12-01 | `final` (April–August logistic regression) | the final model's single evaluation, run after the validation-only re-tuning the reviewer asked for first (§3) |
 
 Neither model was trained on test, and neither threshold was moved after seeing it. But
 once a test result is known, it can influence later decisions, even unintentionally. That
@@ -679,16 +746,19 @@ recalibration shift are computed in a daily batch and looked up at serving time,
 aren't in the per-request time (building them for one row from the raw splits takes about
 5 s).
 
-### Against the acceptance bars
+### Against the acceptance bars (final model, v2)
 
-- **Model quality:** test accuracy at 0.5 is **67.3%** (bar 65%), and AUC is **0.738** (bar
-  0.70). That's 15.6 points above the test weeks' majority baseline (51.7%). At the 0.40
-  operating threshold, accuracy is 66.2%, traded for 78% recall.
+- **Model quality:** test accuracy at 0.5 is **68.5%** (bar 65%), and AUC is **0.752** (bar
+  0.70). That's 16.8 points above the test weeks' majority baseline (51.7%). At the 0.40
+  operating threshold, accuracy is 66.9%, traded for 80.5% recall. v1 also cleared both
+  bars (67.3%, 0.738).
 - **Serving-safe features and time-based splits:** every feature is known the day before (the
   late rates use only earlier service days, and this is tested). Splits are by service date.
-  Each candidate model was scored on test exactly once: the logistic regression on
-  2026-11-18, and the net on 2026-11-23 for comparison.
-- **Latency:** 12.8 ms median (bar 200 ms).
+  Each model was scored on test exactly once: v1 on 2026-11-18, the net on 2026-11-23 for
+  comparison, and the final model on 2026-12-01.
+- **Latency:** 12.8 ms median (bar 200 ms), measured on v1. v2 has the same architecture and
+  inputs, so it is expected to match; it is re-measured once v2 replaces v1 as the DVC model
+  copy (§6).
 
 ## 5. Threshold Recommendation
 
@@ -785,15 +855,15 @@ trips, the threshold has to rise, and more late trips will be shown as on time.
 
 | Item | Value |
 |---|---|
-| Git commit | The final run logged **`936714b`** (clean: no uncommitted code or configs). That commit sets `configs/final.yaml` to the April–August logistic regression. |
+| Git commit | The final run logged **`936714b`** (clean: no uncommitted code or configs). That commit sets `configs/final.yaml` to the April–August logistic regression. Its test evaluation ran at `4a555b4` (also clean; only documentation changed in between). |
 | DVC data (md5) | train `9c76528a5a338970f93ee5e6e3928ce2`, val `e381cfc557b368f1f9360888e12f3d02`, test `b58c1d86758c22e0863529294b79a3cc`, April–June `05c9b891ecbbf0cc6305a4b67b080052` (all logged on the run) |
-| DVC model | Now: `models/pulse-latenet` = the MLflow model of version 1 (July–August), md5 `22190144455cc3bf4750c8794b8687b8.dir`. After the final model's test run, it's replaced by version 2 and re-added. The neural network's weights are also tracked: `models/latenet.pt`, md5 `fcde379666e7ae31a779328122b4c4ea`. |
+| DVC model | Still: `models/pulse-latenet` = the MLflow model of version 1 (July–August), md5 `22190144455cc3bf4750c8794b8687b8.dir`. Next step: replace it with version 2 (now in the registry) and re-add it. The neural network's weights are also tracked: `models/latenet.pt`, md5 `fcde379666e7ae31a779328122b4c4ea`. |
 | DVC remotes | default `github`: the public store `PrestonRamsay/pulse-dvc-store`, read over HTTPS with no account. A plain `dvc pull` from an empty folder fetched all 12 files with matching md5s (2026-11-24). Backup `origin`: DagsHub, login needed. |
 | MLflow tracking | `sqlite:///mlflow.db`, artifacts in `mlruns/` |
-| MLflow experiment | `pulse-late-3min` (28 runs, exported to `mlflow_runs.csv`) |
-| Final run | `final`, run id `4235459a862d4a578571cb7ecbc72156`, config `configs/final.yaml`. Validation AUC 0.7324, accuracy 66.9% at 0.5; threshold 0.40 tagged on the run before any test scoring. |
-| Registered model | `pulse-latenet` **version 1**, moved through **Staging** to **Production**, alias `production`. Its description names the source run. Screenshot of the registry page: [`assets/registry_pulse-latenet_production.jpg`](assets/registry_pulse-latenet_production.jpg) (2026-11-24). The final April–August model becomes version 2 after its test run, and the screenshot will be retaken then. |
-| Model version tags | threshold 0.4, recalibration rolling 7-day, test AUC 0.7375 |
+| MLflow experiment | `pulse-late-3min` (38 runs, exported to `mlflow_runs.csv`) |
+| Final run | `final`, run id `4235459a862d4a578571cb7ecbc72156`, config `configs/final.yaml`. Validation AUC 0.7324, accuracy 66.9% at 0.5; threshold 0.40 tagged on the run before any test scoring. Test metrics (`test_*`) and the evaluation tables (`test_evaluation/`) logged on the same run on 2026-12-01. |
+| Registered model | `pulse-latenet` **version 2** (the final run), moved through **Staging** to **Production** on 2026-12-01, alias `production`; version 1 (July–August) archived. Its description names the source run. The registry screenshot [`assets/registry_pulse-latenet_production.jpg`](assets/registry_pulse-latenet_production.jpg) is from 2026-11-24 and still shows v1; it is to be retaken. |
+| Model version tags (v2) | threshold 0.4, recalibration rolling 7-day, test AUC 0.7516, test accuracy 0.6694 at 0.40 and 0.6848 at 0.5, git commit `4a555b4` |
 
 Reproduce from a fresh clone (README.md has the setup):
 
@@ -864,10 +934,10 @@ alerts).
 
 - **React quickly to change.** The recalibration lags a week, and the late rates lag up to
   eight weeks. The school-term morning peak is under-predicted by about 10 points on
-  validation (final model) and was under-predicted by 11–12 on test (v1).
+  validation and by 8–9 on test (final model; v1 was 11–12 under on test).
 - **Treat weekends separately from weekdays in recalibration.** The network-wide daily shift
   over-predicts weekends: 54% predicted against 38% actual on Sunday 13 September (final
-  model, validation), and 49% against 31% on 26 September (v1, test).
+  model, validation), and 50% against 31% on Saturday 26 September (final model, test).
 - **Predict day-specific disruption.** Weather, incidents, detours and events aren't in the
   features. That's most of the variation left above AUC 0.74.
 - **Cover every stop.** Only timepoints have labels.
