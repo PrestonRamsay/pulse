@@ -29,10 +29,13 @@ def load_config(path):
     return yaml.safe_load(Path(path).read_text())
 
 
-def train_one_epoch(model, loader, optimizer, loss_fn):
-    """One pass over the train batches; returns the average loss per row."""
+def train_one_epoch(model, loader, optimizer, loss_fn, checkpoint=None, every_rows=0):
+    """One pass over the train batches; returns the average loss per row.
+
+    With every_rows > 0, checkpoint() is called each time another every_rows training rows
+    have been seen, to score validation inside the epoch."""
     model.train()
-    total, rows = 0.0, 0
+    total, rows, next_check = 0.0, 0, every_rows
     for cat, num, y in loader:
         optimizer.zero_grad()
         loss = loss_fn(model(cat, num), y)
@@ -40,6 +43,10 @@ def train_one_epoch(model, loader, optimizer, loss_fn):
         optimizer.step()
         total += loss.item() * len(y)
         rows += len(y)
+        if every_rows and rows >= next_check:
+            checkpoint(rows)
+            model.train()
+            next_check += every_rows
     return total / rows
 
 
@@ -98,10 +105,26 @@ def main(argv=None):
             vocab_path.write_text(json.dumps({"vocab": vocab, "scaling": scaling}, indent=1))
             mlflow.log_artifact(str(vocab_path), artifact_path="vocab")
 
+        # Optional: score validation every N training rows inside each epoch (logged as
+        # ckpt_val_auc_roc with step = total rows seen). Early stopping and the saved weights
+        # still use the end-of-epoch scores, so runs stay comparable with earlier ones.
+        every_rows = t.get("eval_every_rows", 0)
+        ckpt = {"best_auc": -1.0, "best_rows": 0, "rows_before": 0}
+
+        def checkpoint(rows_in_epoch):
+            logits, y = predict(model, val_loader)
+            auc = roc_auc_score(y.numpy(), torch.sigmoid(logits).numpy())
+            seen = ckpt["rows_before"] + rows_in_epoch
+            mlflow.log_metric("ckpt_val_auc_roc", auc, step=seen)
+            print(f"  rows {seen:,}: val_auc_roc={auc:.4f}")
+            if auc > ckpt["best_auc"]:
+                ckpt["best_auc"], ckpt["best_rows"] = auc, seen
+
         best_auc, best_epoch, best_state, waited = -1.0, 0, None, 0
         for epoch in range(1, t["max_epochs"] + 1):
             started = time.perf_counter()
-            train_loss = train_one_epoch(model, train_loader, optimizer, loss_fn)
+            train_loss = train_one_epoch(model, train_loader, optimizer, loss_fn, checkpoint, every_rows)
+            ckpt["rows_before"] += len(train_loader.dataset)
             logits, y = predict(model, val_loader)
             proba = torch.sigmoid(logits).numpy()
             metrics = {
@@ -132,6 +155,9 @@ def main(argv=None):
                     "best_epoch": best_epoch, "best_val_auc_roc": best_auc}, out)
         print(f"saved {out}")
         mlflow.log_metrics({"best_epoch": best_epoch, "best_val_auc_roc": best_auc})
+        if every_rows:
+            mlflow.log_metrics({"best_ckpt_val_auc_roc": ckpt["best_auc"], "best_ckpt_rows": ckpt["best_rows"]})
+            print(f"best checkpoint at {ckpt['best_rows']:,} rows: val_auc_roc={ckpt['best_auc']:.4f}")
         mlflow.pytorch.log_model(model, name="model", serialization_format="pickle")
         print(f"best epoch {best_epoch}: val_auc_roc={best_auc:.4f}")
     export_runs(cfg["experiment"])

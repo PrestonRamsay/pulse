@@ -1,0 +1,5 @@
+outs:
+- md5: 7a80c126a65d9f44e5177bffcd32ab35
+  size: 40432130
+  hash: md5
+  path: jan_mar.parquet

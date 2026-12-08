@@ -1,0 +1,110 @@
+﻿venv\Scripts\python.exe : 2026/12/04 14:59:55 INFO mlflow.agent.hint: Load the `instrumenting-with-mlflow-tracing` 
+skill at C:\Users\prest\Documents\Tripleten\Project 
+1\pulse\venv\Lib\site-packages\mlflow\assistant\skills\instrumenting-with-mlflow-tracing\SKILL.md before writing any 
+tracing code; it ships with this MLflow install. Set MLFLOW_DISABLE_AGENT_HINT=1 to silence this.
+At line:1 char:474
++ ... conds 60 }; venv\Scripts\python.exe -u -m src.train_latenet configs/l ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2026/12/04 14:5...o silence this.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  rows 1,007,616: val_auc_roc=0.6742
+  rows 2,007,040: val_auc_roc=0.7007
+  rows 3,006,464: val_auc_roc=0.7094
+  rows 4,005,888: val_auc_roc=0.7134
+  rows 5,005,312: val_auc_roc=0.7158
+  rows 6,004,736: val_auc_roc=0.7175
+  rows 7,004,160: val_auc_roc=0.7189
+  rows 8,003,584: val_auc_roc=0.7203
+  rows 9,003,008: val_auc_roc=0.7216
+  rows 10,002,432: val_auc_roc=0.7229
+  rows 11,001,856: val_auc_roc=0.7241
+  rows 12,001,280: val_auc_roc=0.7253
+  rows 13,000,704: val_auc_roc=0.7263
+  rows 14,000,128: val_auc_roc=0.7272
+  rows 15,007,744: val_auc_roc=0.7280
+  rows 16,007,168: val_auc_roc=0.7288
+  rows 17,006,592: val_auc_roc=0.7295
+epoch 1: train_loss=0.6217, val_loss=0.6098, val_auc_roc=0.7299, val_accuracy=0.6668, epoch_seconds=473.4929
+  rows 18,569,067: val_auc_roc=0.7305
+  rows 19,568,491: val_auc_roc=0.7311
+  rows 20,567,915: val_auc_roc=0.7316
+  rows 21,567,339: val_auc_roc=0.7320
+  rows 22,566,763: val_auc_roc=0.7324
+  rows 23,566,187: val_auc_roc=0.7328
+  rows 24,565,611: val_auc_roc=0.7331
+  rows 25,565,035: val_auc_roc=0.7334
+  rows 26,564,459: val_auc_roc=0.7337
+  rows 27,563,883: val_auc_roc=0.7339
+  rows 28,563,307: val_auc_roc=0.7340
+  rows 29,562,731: val_auc_roc=0.7342
+  rows 30,562,155: val_auc_roc=0.7344
+  rows 31,561,579: val_auc_roc=0.7345
+  rows 32,569,195: val_auc_roc=0.7346
+  rows 33,568,619: val_auc_roc=0.7347
+  rows 34,568,043: val_auc_roc=0.7347
+epoch 2: train_loss=0.5882, val_loss=0.6059, val_auc_roc=0.7347, val_accuracy=0.6709, epoch_seconds=473.9212
+  rows 36,130,518: val_auc_roc=0.7347
+  rows 37,129,942: val_auc_roc=0.7347
+  rows 38,129,366: val_auc_roc=0.7348
+  rows 39,128,790: val_auc_roc=0.7347
+  rows 40,128,214: val_auc_roc=0.7347
+  rows 41,127,638: val_auc_roc=0.7347
+  rows 42,127,062: val_auc_roc=0.7347
+  rows 43,126,486: val_auc_roc=0.7347
+  rows 44,125,910: val_auc_roc=0.7346
+  rows 45,125,334: val_auc_roc=0.7346
+  rows 46,124,758: val_auc_roc=0.7346
+  rows 47,124,182: val_auc_roc=0.7345
+  rows 48,123,606: val_auc_roc=0.7345
+  rows 49,123,030: val_auc_roc=0.7345
+  rows 50,130,646: val_auc_roc=0.7345
+  rows 51,130,070: val_auc_roc=0.7345
+  rows 52,129,494: val_auc_roc=0.7344
+epoch 3: train_loss=0.5822, val_loss=0.6067, val_auc_roc=0.7344, val_accuracy=0.6706, epoch_seconds=480.0424
+  rows 53,691,969: val_auc_roc=0.7345
+  rows 54,691,393: val_auc_roc=0.7345
+  rows 55,690,817: val_auc_roc=0.7344
+  rows 56,690,241: val_auc_roc=0.7345
+  rows 57,689,665: val_auc_roc=0.7344
+  rows 58,689,089: val_auc_roc=0.7345
+  rows 59,688,513: val_auc_roc=0.7344
+  rows 60,687,937: val_auc_roc=0.7343
+  rows 61,687,361: val_auc_roc=0.7344
+  rows 62,686,785: val_auc_roc=0.7345
+  rows 63,686,209: val_auc_roc=0.7345
+  rows 64,685,633: val_auc_roc=0.7344
+  rows 65,685,057: val_auc_roc=0.7344
+  rows 66,684,481: val_auc_roc=0.7344
+  rows 67,692,097: val_auc_roc=0.7344
+  rows 68,691,521: val_auc_roc=0.7343
+  rows 69,690,945: val_auc_roc=0.7344
+epoch 4: train_loss=0.5806, val_loss=0.6069, val_auc_roc=0.7343, val_accuracy=0.6708, epoch_seconds=474.8664
+  rows 71,253,420: val_auc_roc=0.7344
+  rows 72,252,844: val_auc_roc=0.7343
+  rows 73,252,268: val_auc_roc=0.7344
+  rows 74,251,692: val_auc_roc=0.7343
+  rows 75,251,116: val_auc_roc=0.7344
+  rows 76,250,540: val_auc_roc=0.7344
+  rows 77,249,964: val_auc_roc=0.7344
+  rows 78,249,388: val_auc_roc=0.7344
+  rows 79,248,812: val_auc_roc=0.7343
+  rows 80,248,236: val_auc_roc=0.7343
+  rows 81,247,660: val_auc_roc=0.7344
+  rows 82,247,084: val_auc_roc=0.7344
+  rows 83,246,508: val_auc_roc=0.7344
+  rows 84,245,932: val_auc_roc=0.7344
+  rows 85,253,548: val_auc_roc=0.7344
+  rows 86,252,972: val_auc_roc=0.7344
+  rows 87,252,396: val_auc_roc=0.7344
+epoch 5: train_loss=0.5797, val_loss=0.6071, val_auc_roc=0.7344, val_accuracy=0.6706, epoch_seconds=475.0257
+stopping: no improvement for 3 epochs
+saved models\sweep\latenet_history_jan_aug_lr000006.pt
+best checkpoint at 38,129,366 rows: val_auc_roc=0.7348
+2026/12/04 15:41:39 WARNING mlflow.pytorch: Saving pytorch model by Pickle or CloudPickle format requires exercising 
+caution because these formats rely on Python's object serialization mechanism, which can execute arbitrary code during 
+deserialization. The recommended safe alternative is to set `serialization_format` to 'pt2' to save the PyTorch model 
+using the safe graph model format.
+best epoch 2: val_auc_roc=0.7347
+wrote 42 runs to mlflow_runs.csv
+done
