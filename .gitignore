@@ -33,3 +33,10 @@ Thumbs.db
 
 # latenet sweep weights (only models/latenet.pt is versioned, via DVC)
 models/sweep/
+
+# Local notes and tool config, not part of the project
+.claude/
+CHEATSHEET.md
+DEFENSE.md
+DEFENSE.pdf
+PROJECT2.md
